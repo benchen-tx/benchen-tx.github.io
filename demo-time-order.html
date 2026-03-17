@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>时间的秩序 - 知识图谱 | ReadGraph</title>
+    <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --accent: #e94560;
+            --accent-glow: rgba(233, 69, 96, 0.3);
+            --text-primary: #f0f0f5;
+            --text-secondary: #8a8a9a;
+            --node-physics: #3b82f6;
+            --node-philosophy: #8b5cf6;
+            --node-cognition: #10b981;
+            --node-question: #f59e0b;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        /* Header */
+        .header {
+            padding: 40px 20px;
+            text-align: center;
+            background: linear-gradient(180deg, var(--bg-secondary) 0%, var(--bg-primary) 100%);
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 6px 16px;
+            background: rgba(233, 69, 96, 0.1);
+            border: 1px solid var(--accent);
+            border-radius: 20px;
+            font-size: 0.8rem;
+            color: var(--accent);
+            margin-bottom: 20px;
+            letter-spacing: 0.1em;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 300;
+            margin-bottom: 15px;
+            background: linear-gradient(90deg, #fff, #a0a0b0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .subtitle {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            max-width: 600px;
+            margin: 0 auto;
+            line-height: 1.7;
+        }
+        
+        /* Main Layout */
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            gap: 0;
+            height: calc(100vh - 200px);
+            min-height: 600px;
+        }
+        
+        /* Graph Area */
+        .graph-container {
+            position: relative;
+            background: radial-gradient(circle at center, rgba(233, 69, 96, 0.03) 0%, transparent 70%);
+        }
+        
+        #mynetwork {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .graph-hint {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            opacity: 0.7;
+        }
+        
+        /* Legend */
+        .legend {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(18, 18, 26, 0.9);
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.05);
+            font-size: 0.85rem;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+        
+        .legend-item:last-child { margin-bottom: 0; }
+        
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        
+        .dot.physics { background: var(--node-physics); }
+        .dot.philosophy { background: var(--node-philosophy); }
+        .dot.cognition { background: var(--node-cognition); }
+        .dot.question { background: var(--node-question); }
+        
+        /* Detail Panel */
+        .detail-panel {
+            background: var(--bg-secondary);
+            border-left: 1px solid rgba(255,255,255,0.05);
+            padding: 30px;
+            overflow-y: auto;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-secondary);
+        }
+        
+        .empty-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            opacity: 0.3;
+        }
+        
+        .detail-content {
+            display: none;
+        }
+        
+        .detail-content.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .detail-category {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 15px;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 15px;
+        }
+        
+        .detail-category.physics { background: rgba(59, 130, 246, 0.15); color: var(--node-physics); }
+        .detail-category.philosophy { background: rgba(139, 92, 246, 0.15); color: var(--node-philosophy); }
+        .detail-category.cognition { background: rgba(16, 185, 129, 0.15); color: var(--node-cognition); }
+        .detail-category.question { background: rgba(245, 158, 11, 0.15); color: var(--node-question); }
+        
+        .detail-title {
+            font-size: 1.5rem;
+            font-weight: 500;
+            margin-bottom: 20px;
+            line-height: 1.4;
+        }
+        
+        .detail-quote {
+            padding: 20px;
+            background: rgba(233, 69, 96, 0.05);
+            border-left: 3px solid var(--accent);
+            margin-bottom: 25px;
+            font-style: italic;
+            color: var(--text-secondary);
+            line-height: 1.8;
+        }
+        
+        .detail-body {
+            color: var(--text-secondary);
+            line-height: 2;
+            font-size: 0.95rem;
+        }
+        
+        .detail-body p {
+            margin-bottom: 15px;
+        }
+        
+        .connections {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        .connections h4 {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+        
+        .connection-tag {
+            display: inline-block;
+            padding: 6px 14px;
+            background: var(--bg-primary);
+            border-radius: 20px;
+            font-size: 0.8rem;
+            margin: 0 8px 8px 0;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .connection-tag:hover {
+            background: var(--accent);
+            color: white;
+        }
+        
+        /* CTA */
+        .cta-section {
+            padding: 40px;
+            text-align: center;
+            background: var(--bg-secondary);
+            border-top: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        .cta-title {
+            font-size: 1.3rem;
+            margin-bottom: 15px;
+        }
+        
+        .cta-text {
+            color: var(--text-secondary);
+            margin-bottom: 25px;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        
+        .btn {
+            display: inline-block;
+            padding: 14px 32px;
+            background: var(--accent);
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+        
+        .btn:hover {
+            background: #ff5773;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 40px var(--accent-glow);
+        }
+        
+        .btn-secondary {
+            background: transparent;
+            border: 1px solid var(--border);
+            margin-left: 15px;
+        }
+        
+        /* Responsive */
+        @media (max-width: 968px) {
+            .container {
+                grid-template-columns: 1fr;
+                grid-template-rows: 1fr auto;
+                height: auto;
+            }
+            
+            #mynetwork {
+                height: 500px;
+            }
+            
+            .detail-panel {
+                border-left: none;
+                border-top: 1px solid rgba(255,255,255,0.05);
+                max-height: 400px;
+            }
+        }
+        
+        @media (max-width: 600px) {
+            h1 { font-size: 1.8rem; }
+            .legend { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <span class="badge">ReadGraph 精选解读</span>
+        <h1>《时间的秩序》知识图谱</h1>
+        <p class="subtitle">
+            如果时间不是统一的、不是流动的、不是唯一的——那我们习以为常的"现在"、"过去"、"未来"，到底是什么？
+        </p>
+    </header>
+    
+    <div class="container">
+        <div class="graph-container">
+            <div class="legend">
+                <div class="legend-item"><span class="dot physics"></span> 物理学</div>
+                <div class="legend-item"><span class="dot philosophy"></span> 哲学</div>
+                <div class="legend-item"><span class="dot cognition"></span> 认知科学</div>
+                <div class="legend-item"><span class="dot question"></span> 核心问题</div>
+            </div>
+            <div id="mynetwork"></div>
+            <div class="graph-hint">💡 点击节点查看详细解读</div>
+        </div>
+        
+        <div class="detail-panel">
+            <div class="empty-state" id="emptyState">
+                <div class="empty-icon">🕸️</div>
+                <p>点击左侧图谱中的节点</p>
+                <p style="font-size: 0.85rem; margin-top: 10px;">探索卡洛·罗韦利如何重构我们对时间的理解</p>
+            </div>
+            
+            <div class="detail-content" id="detailContent">
+                <span class="detail-category" id="detailCategory"></span>
+                <h2 class="detail-title" id="detailTitle"></h2>
+                <div class="detail-quote" id="detailQuote"></div>
+                <div class="detail-body" id="detailBody"></div>
+                <div class="connections" id="connections"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="cta-section">
+        <h3 class="cta-title">每周深度解读一本书的世界观</h3>
+        <p class="cta-text">
+            ReadGraph 不只是书摘工具，而是帮你建立跨学科的知识连接。
+            每周一期，用物理学、哲学、认知科学的视角，重新理解一个核心问题。
+        </p>
+        <a href="#" class="btn">订阅周刊 ¥49/月</a>
+        <a href="/app.html" class="btn btn-secondary">免费使用工具 →</a>
+    </div>
+
+    <script>
+        // Node Data
+        const nodeData = {
+            '时间的秩序': {
+                category: 'physics',
+                categoryLabel: '核心书籍',
+                quote: '"时间不是世界的基本结构，而是我们在特定尺度下感知到的近似现象。"',
+                content: `
+                    <p>卡洛·罗韦利在这本书中提出了一个激进的观点：时间可能并不存在——至少不是我们通常理解的那样。</p>
+                    <p>通过量子引力理论，罗韦利展示了一个"没有时间"的宇宙图景。在这个图景中，"现在"没有特殊地位，"过去"和"未来"的区别可能只是统计学的结果。</p>
+                    <p>这本书不是科普，而是一次认知革命：它挑战了我们最根深蒂固的直觉——时间的流逝性。</p>
+                `,
+                connections: ['热力学第二定律', '量子纠缠', '柏格森时间', '时间感知', '存在的本质']
+            },
+            '热力学第二定律': {
+                category: 'physics',
+                categoryLabel: '物理学',
+                quote: '"时间之箭来自熵增，而非时间的本质属性。"',
+                content: `
+                    <p>为什么时间有方向？为什么我们记得过去而不记得未来？</p>
+                    <p>罗韦利指出，时间的方向性可能只是一个统计学现象——熵增定律。在微观层面，物理定律是时间对称的；只有在宏观统计层面，我们才看到"时间之箭"。</p>
+                    <p>这意味着：时间流逝的感觉，可能源于我们作为宏观生物的局限，而非宇宙的内在属性。</p>
+                `,
+                connections: ['时间的秩序', '时间之箭', '统计力学', '存在的本质']
+            },
+            '量子纠缠': {
+                category: 'physics',
+                categoryLabel: '物理学',
+                quote: '"在量子层面，'现在'这个概念失去了意义。"',
+                content: `
+                    <p>量子纠缠暗示了一个非定域的宇宙：两个纠缠粒子之间没有"空间"分离，也没有"时间"先后。</p>
+                    <p>罗韦利认为，这指向了一个更深层的真相：在基础物理层面，时间可能只是一个涌现性质——就像温度是分子运动的统计结果一样。</p>
+                    <p>如果真是这样，那么"现在"不是宇宙的属性，而是我们对信息局限性的描述。</p>
+                `,
+                connections: ['时间的秩序', '相对论', '非定域性', '信息论']
+            },
+            '时间之箭': {
+                category: 'question',
+                categoryLabel: '核心问题',
+                quote: '"如果时间没有方向，为什么我们如此确定过去和未来不同？"',
+                content: `
+                    <p>这是物理学和哲学的交汇点。</p>
+                    <p>从物理定律看，时间没有内在方向。但从经验看，过去和未来截然不同：我们可以记住过去但无法预知未来；我们可以改变未来但无法改变过去。</p>
+                    <p>罗韦利的答案是：时间之箭是热力学之箭——它来自宇宙初始的低熵状态，而非时间本身的性质。</p>
+                `,
+                connections: ['热力学第二定律', '宇宙起源', '记忆', '自由意志']
+            },
+            '柏格森时间': {
+                category: 'philosophy',
+                categoryLabel: '哲学',
+                quote: '"物理学家的时间（钟表时间）与我们的内在时间（绵延）是两种完全不同的东西。"',
+                content: `
+                    <p>亨利·柏格森在 20 世纪初就区分了两种时间：</p>
+                    <p><strong>钟表时间（temps）</strong>：可分割、可测量、空间化的"时间"，这是物理学研究的对象。</p>
+                    <p><strong>绵延（durée）</strong>：不可分割、质的、流动的内在体验，这是意识的真实状态。</p>
+                    <p>柏格森认为，物理学的时间是一种抽象和扭曲，而罗韦利进一步追问：如果时间本身就是近似，那我们的"绵延"又是什么？</p>
+                `,
+                connections: ['时间的秩序', '时间感知', '现象学', '意识']
+            },
+            '时间感知': {
+                category: 'cognition',
+                categoryLabel: '认知科学',
+                quote: '"大脑不是记录时间，而是构造时间。"',
+                content: `
+                    <p>神经科学发现，我们对时间的感知高度情境化：</p>
+                    <p>• 同样的 5 分钟，在等待时感觉漫长，在专注时感觉短暂<br>
+                    • 记忆会"编辑"时间顺序，让事件更符合叙事<br>
+                    • 大脑没有专门的"时钟"，时间是多种线索的整合</p>
+                    <p>如果时间是大脑的构造，那么罗韦利的"物理时间不存在"与我们的"心理时间"之间，到底是什么关系？</p>
+                `,
+                connections: ['柏格森时间', '记忆', '叙事自我', '意识']
+            },
+            '存在的本质': {
+                category: 'question',
+                categoryLabel: '核心问题',
+                quote: '"如果时间只是近似，那'存在'意味着什么？"',
+                content: `
+                    <p>这是最深的哲学问题。</p>
+                    <p>传统上，存在（being）被理解为"在时间中持续"。但如果时间不是基本的，那存在者（beings）之间的关系是什么？</p>
+                    <p>罗韦利暗示了一个"关系性本体论"：不是物体在时空中存在，而是物体之间的"事件"构成了我们称之为时间和空间的东西。</p>
+                    <p>在这个意义上，<strong>你是你与世界的互动</strong>，而不是一个独立的实体。</p>
+                `,
+                connections: ['时间的秩序', '关系性本体论', '过程哲学', '自我']
+            },
+            '记忆': {
+                category: 'cognition',
+                categoryLabel: '认知科学',
+                quote: '"记忆不是存储，而是每次回忆时的重新构造。"',
+                content: `
+                    <p>为什么过去和未来不对称？一个关键答案是：记忆。</p>
+                    <p>记忆给了我们"过去"的存在感——我们相信过去发生了，因为有痕迹。但未来没有痕迹。</p>
+                    <p>然而，记忆本身是脆弱的：它随时间改变，受暗示影响，甚至可能完全虚构。这与物理学的"熵增"形成了有趣的对应：记忆的衰减和信息的丢失，都是不可逆的过程。</p>
+                `,
+                connections: ['时间感知', '时间之箭', '自我', '叙事']
+            },
+            '自由意志': {
+                category: 'question',
+                categoryLabel: '核心问题',
+                quote: '"如果过去和未来在物理上等价，我们的选择是真实的吗？"',
+                content: `
+                    <p>决定论与自由意志的争论，在时间的语境下变得更加复杂。</p>
+                    <p>如果时间是块状的（过去、现在、未来同时存在），那么未来已经"在那里"了——我们的选择只是发现它。但如果时间本身就是涌现的，那因果关系也需要重新理解。</p>
+                    <p>罗韦利的立场是微妙的：物理定律是确定性的，但这不意味着我们可以预测一切（量子不确定性），也不意味着我们的主观体验是虚幻的。</p>
+                `,
+                connections: ['时间之箭', '存在的本质', '意识', '决定论']
+            }
+        };
+        
+        // Create Network
+        const nodes = new vis.DataSet([
+            { id: 1, label: '时间的秩序', group: 'center', value: 30, font: { size: 18 } },
+            { id: 2, label: '热力学第二定律', group: 'physics', value: 20 },
+            { id: 3, label: '量子纠缠', group: 'physics', value: 18 },
+            { id: 4, label: '时间之箭', group: 'question', value: 22 },
+            { id: 5, label: '柏格森时间', group: 'philosophy', value: 16 },
+            { id: 6, label: '时间感知', group: 'cognition', value: 16 },
+            { id: 7, label: '存在的本质', group: 'question', value: 20 },
+            { id: 8, label: '记忆', group: 'cognition', value: 14 },
+            { id: 9, label: '自由意志', group: 'question', value: 16 },
+            { id: 10, label: '相对论', group: 'physics', value: 14 },
+            { id: 11, label: '熵增', group: 'physics', value: 12 },
+            { id: 12, label: '叙事自我', group: 'cognition', value: 12 },
+        ]);
+        
+        const edges = new vis.DataSet([
+            { from: 1, to: 2 },
+            { from: 1, to: 3 },
+            { from: 1, to: 4 },
+            { from: 1, to: 5 },
+            { from: 1, to: 6 },
+            { from: 1, to: 7 },
+            { from: 2, to: 4 },
+            { from: 2, to: 11 },
+            { from: 3, to: 10 },
+            { from: 4, to: 8 },
+            { from: 4, to: 9 },
+            { from: 5, to: 6 },
+            { from: 6, to: 8 },
+            { from: 6, to: 12 },
+            { from: 7, to: 9 },
+            { from: 8, to: 12 },
+        ]);
+        
+        const container = document.getElementById('mynetwork');
+        const data = { nodes: nodes, edges: edges };
+        
+        const options = {
+            nodes: {
+                shape: 'dot',
+                font: {
+                    color: '#f0f0f5',
+                    face: '-apple-system, BlinkMacSystemFont, sans-serif',
+                    size: 14
+                },
+                borderWidth: 2,
+                shadow: true
+            },
+            groups: {
+                center: {
+                    color: {
+                        background: '#e94560',
+                        border: '#ff6b6b',
+                        highlight: { background: '#ff5773', border: '#ff6b6b' }
+                    }
+                },
+                physics: {
+                    color: {
+                        background: '#3b82f6',
+                        border: '#60a5fa',
+                        highlight: { background: '#2563eb', border: '#60a5fa' }
+                    }
+                },
+                philosophy: {
+                    color: {
+                        background: '#8b5cf6',
+                        border: '#a78bfa',
+                        highlight: { background: '#7c3aed', border: '#a78bfa' }
+                    }
+                },
+                cognition: {
+                    color: {
+                        background: '#10b981',
+                        border: '#34d399',
+                        highlight: { background: '#059669', border: '#34d399' }
+                    }
+                },
+                question: {
+                    color: {
+                        background: '#f59e0b',
+                        border: '#fbbf24',
+                        highlight: { background: '#d97706', border: '#fbbf24' }
+                    }
+                }
+            },
+            edges: {
+                color: { color: 'rgba(255,255,255,0.1)', highlight: '#e94560' },
+                width: 1,
+                smooth: { type: 'continuous' }
+            },
+            physics: {
+                forceAtlas2Based: {
+                    gravitationalConstant: -50,
+                    centralGravity: 0.01,
+                    springLength: 100,
+                    springConstant: 0.08
+                },
+                maxVelocity: 50,
+                solver: 'forceAtlas2Based',
+                timestep: 0.35,
+                stabilization: { iterations: 150 }
+            },
+            interaction: {
+                hover: true,
+                tooltipDelay: 200
+            }
+        };
+        
+        const network = new vis.Network(container, data, options);
+        
+        // Node Click Handler
+        network.on("click", function (params) {
+            if (params.nodes.length > 0) {
+                const nodeId = params.nodes[0];
+                const node = nodes.get(nodeId);
+                showDetail(node.label);
+            }
+        });
+        
+        function showDetail(nodeLabel) {
+            const data = nodeData[nodeLabel];
+            if (!data) return;
+            
+            document.getElementById('emptyState').style.display = 'none';
+            document.getElementById('detailContent').classList.add('active');
+            
+            document.getElementById('detailCategory').textContent = data.categoryLabel;
+            document.getElementById('detailCategory').className = 'detail-category ' + data.category;
+            document.getElementById('detailTitle').textContent = nodeLabel;
+            document.getElementById('detailQuote').textContent = data.quote;
+            document.getElementById('detailBody').innerHTML = data.content;
+            
+            // Render connections
+            const connHtml = data.connections.map(conn => 
+                `<span class="connection-tag" onclick="network.selectNodes([getNodeId('${conn}')]); showDetail('${conn}')">${conn}</span>`
+            ).join('');
+            
+            document.getElementById('connections').innerHTML = `
+                <h4>相关概念</h4>
+                ${connHtml}
+            `;
+        }
+        
+        function getNodeId(label) {
+            const node = nodes.get({ filter: function (item) { return item.label === label; } })[0];
+            return node ? node.id : null;
+        }
+    </script>
+</body>
+</html>
