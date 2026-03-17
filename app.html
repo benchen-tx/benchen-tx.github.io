@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ReadGraph - 阅读图谱</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        :root {
+            --bg-primary: #0f0f1a;
+            --bg-secondary: #1a1a2e;
+            --bg-card: #16162a;
+            --text-primary: #e8e8f0;
+            --text-secondary: #a0a0b8;
+            --accent: #e94560;
+            --accent-hover: #ff6b6b;
+            --border: #2a2a40;
+            --success: #4ade80;
+            --warning: #fbbf24;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        /* Header */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 0;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 30px;
+        }
+        
+        .logo {
+            font-size: 1.8rem;
+            font-weight: 300;
+            letter-spacing: 0.1em;
+            background: linear-gradient(90deg, var(--accent), var(--accent-hover));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+        
+        .btn:hover {
+            background: var(--accent-hover);
+            transform: translateY(-2px);
+        }
+        
+        .btn-secondary {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+        }
+        
+        .btn-secondary:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        
+        /* Stats */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: var(--bg-card);
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            text-align: center;
+        }
+        
+        .stat-number {
+            font-size: 2rem;
+            font-weight: 600;
+            color: var(--accent);
+        }
+        
+        .stat-label {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-top: 5px;
+        }
+        
+        /* Search & Filter */
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 25px;
+            padding: 20px;
+            background: var(--bg-card);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+        
+        .search-box {
+            flex: 1;
+            min-width: 250px;
+            position: relative;
+        }
+        
+        .search-box input {
+            width: 100%;
+            padding: 12px 15px 12px 45px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+        }
+        
+        .search-box input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+        
+        .search-box::before {
+            content: "🔍";
+            position: absolute;
+            left: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            opacity: 0.5;
+        }
+        
+        .filter-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        .filter-btn {
+            padding: 8px 16px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s ease;
+        }
+        
+        .filter-btn:hover,
+        .filter-btn.active {
+            background: var(--accent);
+            color: white;
+            border-color: var(--accent);
+        }
+        
+        /* Article List */
+        .article-list {
+            display: grid;
+            gap: 15px;
+        }
+        
+        .article-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .article-card:hover {
+            border-color: var(--accent);
+            transform: translateY(-2px);
+        }
+        
+        .article-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 10px;
+        }
+        
+        .article-title {
+            font-size: 1.2rem;
+            font-weight: 500;
+            color: var(--text-primary);
+            margin-bottom: 5px;
+        }
+        
+        .article-title:hover {
+            color: var(--accent);
+        }
+        
+        .article-url {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            opacity: 0.7;
+        }
+        
+        .article-meta {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+        }
+        
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 12px;
+            background: var(--bg-primary);
+            border-radius: 15px;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+        
+        .tag.category {
+            background: rgba(233, 69, 96, 0.15);
+            color: var(--accent);
+        }
+        
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 12px;
+            border-radius: 15px;
+            font-size: 0.8rem;
+        }
+        
+        .status-unread { background: rgba(251, 191, 36, 0.15); color: var(--warning); }
+        .status-reading { background: rgba(59, 130, 246, 0.15); color: #60a5fa; }
+        .status-read { background: rgba(74, 222, 128, 0.15); color: var(--success); }
+        
+        .rating {
+            color: var(--warning);
+        }
+        
+        .article-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .article-actions button {
+            padding: 6px 14px;
+            font-size: 0.8rem;
+        }
+        
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .modal-overlay.active {
+            display: flex;
+        }
+        
+        .modal {
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            width: 100%;
+            max-width: 600px;
+            max-height: 90vh;
+            overflow-y: auto;
+            border: 1px solid var(--border);
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 25px;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .modal-title {
+            font-size: 1.3rem;
+            font-weight: 500;
+        }
+        
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 0;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal-close:hover {
+            background: var(--border);
+            color: var(--text-primary);
+        }
+        
+        .modal-body {
+            padding: 25px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+        
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px 15px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            font-family: inherit;
+        }
+        
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+        
+        .form-group textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+        
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        
+        .tag-input {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 8px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            min-height: 48px;
+            align-items: center;
+        }
+        
+        .tag-input input {
+            flex: 1;
+            min-width: 100px;
+            background: transparent;
+            border: none;
+            padding: 4px 8px;
+        }
+        
+        .tag-input input:focus {
+            outline: none;
+        }
+        
+        .tag-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            background: var(--accent);
+            color: white;
+            border-radius: 15px;
+            font-size: 0.8rem;
+        }
+        
+        .tag-item .remove {
+            cursor: pointer;
+            opacity: 0.7;
+        }
+        
+        .tag-item .remove:hover {
+            opacity: 1;
+        }
+        
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            padding: 20px 25px;
+            border-top: 1px solid var(--border);
+        }
+        
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-secondary);
+        }
+        
+        .empty-state-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+        
+        /* Note Preview */
+        .note-preview {
+            margin-top: 12px;
+            padding: 12px;
+            background: var(--bg-primary);
+            border-radius: 8px;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            line-height: 1.7;
+            max-height: 100px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            header {
+                flex-direction: column;
+                gap: 15px;
+                text-align: center;
+            }
+            
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+            
+            .controls {
+                flex-direction: column;
+            }
+            
+            .filter-group {
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo">ReadGraph</div>
+            <button class="btn" onclick="openModal()">+ 添加文章</button>
+        </header>
+        
+        <!-- Stats -->
+        <div class="stats">
+            <div class="stat-card">
+                <div class="stat-number" id="totalCount">0</div>
+                <div class="stat-label">总收藏</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="unreadCount">0</div>
+                <div class="stat-label">未读</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="readingCount">0</div>
+                <div class="stat-label">在读</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="readCount">0</div>
+                <div class="stat-label">已读</div>
+            </div>
+        </div>
+        
+        <!-- Controls -->
+        <div class="controls">
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="搜索标题、笔记、标签..." oninput="renderArticles()">
+            </div>
+            <div class="filter-group">
+                <button class="filter-btn active" data-filter="all" onclick="setFilter('all')">全部</button>
+                <button class="filter-btn" data-filter="unread" onclick="setFilter('unread')">未读</button>
+                <button class="filter-btn" data-filter="reading" onclick="setFilter('reading')">在读</button>
+                <button class="filter-btn" data-filter="read" onclick="setFilter('read')">已读</button>
+            </div>
+        </div>
+        
+        <!-- Article List -->
+        <div id="articleList" class="article-list">
+            <div class="empty-state">
+                <div class="empty-state-icon">📚</div>
+                <p>还没有收藏的文章</p>
+                <p style="font-size: 0.9rem; margin-top: 10px;">点击右上角「添加文章」开始构建你的阅读图谱</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal -->
+    <div class="modal-overlay" id="modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title" id="modalTitle">添加文章</h3>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="articleForm">
+                    <input type="hidden" id="articleId">
+                    
+                    <div class="form-group">
+                        <label>文章标题 *</label>
+                        <input type="text" id="title" placeholder="输入文章标题" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>原文链接 *</label>
+                        <input type="url" id="url" placeholder="https://..." required>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>分类</label>
+                            <select id="category">
+                                <option value="article">📄 文章</option>
+                                <option value="book">📖 书籍</option>
+                                <option value="video">🎬 视频</option>
+                                <option value="podcast">🎧 播客</option>
+                                <option value="other">📌 其他</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>阅读状态</label>
+                            <select id="status">
+                                <option value="unread">未读</option>
+                                <option value="reading">在读</option>
+                                <option value="read">已读</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>评分</label>
+                            <select id="rating">
+                                <option value="">未评分</option>
+                                <option value="1">⭐</option>
+                                <option value="2">⭐⭐</option>
+                                <option value="3">⭐⭐⭐</option>
+                                <option value="4">⭐⭐⭐⭐</option>
+                                <option value="5">⭐⭐⭐⭐⭐</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>标签（回车添加）</label>
+                        <div class="tag-input" id="tagInput">
+                            <div id="tagList"></div>
+                            <input type="text" id="tagInputField" placeholder="输入标签...">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>书摘 / 笔记</label>
+                        <textarea id="notes" placeholder="记录你的阅读笔记、书摘或想法..."></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+                <button class="btn" onclick="saveArticle()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data Store
+        let articles = JSON.parse(localStorage.getItem('readgraph_articles') || '[]');
+        let currentTags = [];
+        let currentFilter = 'all';
+        let editingId = null;
+        
+        // Category Labels
+        const categoryLabels = {
+            article: '📄 文章',
+            book: '📖 书籍',
+            video: '🎬 视频',
+            podcast: '🎧 播客',
+            other: '📌 其他'
+        };
+        
+        const statusLabels = {
+            unread: { text: '未读', class: 'status-unread' },
+            reading: { text: '在读', class: 'status-reading' },
+            read: { text: '已读', class: 'status-read' }
+        };
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            renderArticles();
+            updateStats();
+            setupTagInput();
+        });
+        
+        // Tag Input Setup
+        function setupTagInput() {
+            const input = document.getElementById('tagInputField');
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const tag = input.value.trim();
+                    if (tag && !currentTags.includes(tag)) {
+                        currentTags.push(tag);
+                        renderTags();
+                    }
+                    input.value = '';
+                }
+            });
+        }
+        
+        function renderTags() {
+            const container = document.getElementById('tagList');
+            container.innerHTML = currentTags.map(tag => `
+                <span class="tag-item">
+                    ${tag}
+                    <span class="remove" onclick="removeTag('${tag}')">&times;</span>
+                </span>
+            `).join('');
+        }
+        
+        function removeTag(tag) {
+            currentTags = currentTags.filter(t => t !== tag);
+            renderTags();
+        }
+        
+        // Modal Functions
+        function openModal(id = null) {
+            editingId = id;
+            document.getElementById('modalTitle').textContent = id ? '编辑文章' : '添加文章';
+            
+            if (id) {
+                const article = articles.find(a => a.id === id);
+                document.getElementById('articleId').value = article.id;
+                document.getElementById('title').value = article.title;
+                document.getElementById('url').value = article.url;
+                document.getElementById('category').value = article.category;
+                document.getElementById('status').value = article.status;
+                document.getElementById('rating').value = article.rating;
+                document.getElementById('notes').value = article.notes;
+                currentTags = [...article.tags];
+            } else {
+                document.getElementById('articleForm').reset();
+                currentTags = [];
+            }
+            
+            renderTags();
+            document.getElementById('modal').classList.add('active');
+        }
+        
+        function closeModal() {
+            document.getElementById('modal').classList.remove('active');
+            editingId = null;
+            currentTags = [];
+            document.getElementById('articleForm').reset();
+        }
+        
+        // Save Article
+        function saveArticle() {
+            const title = document.getElementById('title').value.trim();
+            const url = document.getElementById('url').value.trim();
+            
+            if (!title || !url) {
+                alert('请填写标题和链接');
+                return;
+            }
+            
+            const article = {
+                id: editingId || Date.now().toString(),
+                title,
+                url,
+                category: document.getElementById('category').value,
+                status: document.getElementById('status').value,
+                rating: document.getElementById('rating').value,
+                tags: [...currentTags],
+                notes: document.getElementById('notes').value.trim(),
+                createdAt: editingId ? articles.find(a => a.id === editingId).createdAt : new Date().toISOString(),
+                updatedAt: new Date().toISOString()
+            };
+            
+            if (editingId) {
+                const index = articles.findIndex(a => a.id === editingId);
+                articles[index] = article;
+            } else {
+                articles.unshift(article);
+            }
+            
+            saveToStorage();
+            closeModal();
+            renderArticles();
+            updateStats();
+        }
+        
+        // Delete Article
+        function deleteArticle(id) {
+            if (confirm('确定要删除这篇文章吗？')) {
+                articles = articles.filter(a => a.id !== id);
+                saveToStorage();
+                renderArticles();
+                updateStats();
+            }
+        }
+        
+        // Save to LocalStorage
+        function saveToStorage() {
+            localStorage.setItem('readgraph_articles', JSON.stringify(articles));
+        }
+        
+        // Filter Functions
+        function setFilter(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.filter === filter);
+            });
+            renderArticles();
+        }
+        
+        // Render Articles
+        function renderArticles() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const list = document.getElementById('articleList');
+            
+            let filtered = articles.filter(article => {
+                // Filter by status
+                if (currentFilter !== 'all' && article.status !== currentFilter) {
+                    return false;
+                }
+                
+                // Filter by search
+                if (searchTerm) {
+                    const searchable = [
+                        article.title,
+                        article.notes,
+                        ...article.tags
+                    ].join(' ').toLowerCase();
+                    return searchable.includes(searchTerm);
+                }
+                
+                return true;
+            });
+            
+            if (filtered.length === 0) {
+                list.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🔍</div>
+                        <p>没有找到匹配的文章</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            list.innerHTML = filtered.map(article => `
+                <div class="article-card" onclick="openModal('${article.id}')">
+                    <div class="article-header">
+                        <div>
+                            <div class="article-title">${escapeHtml(article.title)}</div>
+                            <div class="article-url">${escapeHtml(article.url)}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="article-meta">
+                        <span class="tag category">${categoryLabels[article.category]}</span>
+                        <span class="status-badge ${statusLabels[article.status].class}">${statusLabels[article.status].text}</span>
+                        ${article.rating ? `<span class="rating">${'⭐'.repeat(parseInt(article.rating))}</span>` : ''}
+                        ${article.tags.map(tag => `<span class="tag">${escapeHtml(tag)}</span>`).join('')}
+                    </div>
+                    
+                    ${article.notes ? `<div class="note-preview">${escapeHtml(article.notes)}</div>` : ''}
+                    
+                    <div class="article-actions" onclick="event.stopPropagation()">
+                        <button class="btn btn-secondary" onclick="window.open('${article.url}', '_blank')">访问原文</button>
+                        <button class="btn btn-secondary" onclick="shareArticle('${article.id}')">分享</button>
+                        <button class="btn btn-secondary" onclick="deleteArticle('${article.id}')" style="color: var(--accent);">删除</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        // Update Stats
+        function updateStats() {
+            document.getElementById('totalCount').textContent = articles.length;
+            document.getElementById('unreadCount').textContent = articles.filter(a => a.status === 'unread').length;
+            document.getElementById('readingCount').textContent = articles.filter(a => a.status === 'reading').length;
+            document.getElementById('readCount').textContent = articles.filter(a => a.status === 'read').length;
+        }
+        
+        // Share Article
+        function shareArticle(id) {
+            const article = articles.find(a => a.id === id);
+            const shareText = `📖 ${article.title}\n\n${article.url}\n\n——来自 ReadGraph`;
+            
+            if (navigator.share) {
+                navigator.share({
+                    title: article.title,
+                    url: article.url
+                });
+            } else {
+                navigator.clipboard.writeText(shareText).then(() => {
+                    alert('已复制到剪贴板');
+                });
+            }
+        }
+        
+        // Utility
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // Close modal on overlay click
+        document.getElementById('modal').addEventListener('click', (e) => {
+            if (e.target === document.getElementById('modal')) {
+                closeModal();
+            }
+        });
+    </script>
+</body>
+</html>
